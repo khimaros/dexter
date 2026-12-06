@@ -21,32 +21,34 @@
       <form id="run">
         <section class="card" id="config-card">
           <div class="card-head">
-            <span class="pill muted" id="config-badge">no config loaded</span>
             <div class="row">
-              <button type="button" class="btn small" id="toggle-edit">
-                edit config
-              </button>
-              <button type="button" class="btn small" id="share">
-                share QR
-              </button>
-            </div>
-          </div>
-
-          <div id="config-editor">
-            <div class="row editor-tools">
               <input type="file" id="config" accept=".toml,text/plain" hidden />
               <button type="button" class="btn small" id="pick-config">
-                pick .toml file
+                open config
               </button>
-              <button type="button" class="btn small" id="template">
-                load template
+              <button type="button" class="btn small" id="clear-config">
+                clear
+              </button>
+              <button type="button" class="btn small" id="share">
+                share
               </button>
             </div>
+            <span class="pill muted" id="config-badge">no config</span>
+          </div>
+          <p class="warn-text mono" id="config-error" hidden></p>
+
+          <div class="toml-wrap">
+            <pre
+              class="toml-view"
+              id="config-highlight"
+              aria-hidden="true"
+            ></pre>
             <textarea
               id="config-text"
               rows="10"
               spellcheck="false"
-              placeholder="paste a TOML config or pick a file above"
+              wrap="off"
+              placeholder="paste a TOML config or open a file above"
             ></textarea>
           </div>
 
@@ -75,68 +77,45 @@
         />
 
         <section class="card" id="apk-card">
-          <div class="card-head">
-            <h2>apk</h2>
-            <span class="note" id="fetching" hidden>fetching...</span>
-          </div>
-
           <div id="apk-url-view" hidden>
-            <p class="note">
-              <span id="apk-url-label">config URL</span>:
-              <span class="mono" id="apk-url-text"></span>
-            </p>
-            <div class="row apk-actions">
-              <button type="submit" class="btn primary" id="btn-fetch">
-                extract from URL
-              </button>
-              <button type="button" class="btn" id="btn-pick-alt">
-                or choose local APK
-              </button>
+            <div class="card-head">
+              <span class="note mono" id="apk-url-text"></span>
+              <span class="pill" id="apk-url-label">URL from config</span>
             </div>
           </div>
 
           <div id="apk-drop-view">
-            <div class="dropzone" id="drop-apk" tabindex="0" role="button">
-              <strong id="drop-apk-title"
-                >drop an APK file here or click to choose</strong
+            <div class="dropzone-wrap">
+              <div class="dropzone" id="drop-apk" tabindex="0" role="button">
+                <strong id="drop-apk-title"
+                  >drop an APK file here or click to choose</strong
+                >
+                <span class="note" id="drop-apk-sub"
+                  >extraction runs automatically once selected</span
+                >
+              </div>
+              <button
+                type="button"
+                class="drop-clear"
+                id="btn-clear-apk"
+                aria-label="clear selected APK"
+                title="clear selected APK"
+                hidden
               >
-              <span class="note" id="drop-apk-sub"
-                >extraction runs automatically once selected</span
-              >
-            </div>
-            <div class="row apk-actions" id="apk-rerun" hidden>
-              <button type="submit" class="btn primary">run again</button>
-              <button type="button" class="btn small" id="btn-clear-apk">
-                clear file
+                x
               </button>
             </div>
           </div>
-
-          <details id="advanced">
-            <summary id="mode-summary">advanced (mode: extract)</summary>
-            <div class="row mode-choices">
-              <label
-                ><input type="radio" name="ask" value="" checked />
-                extract</label
-              >
-              <label
-                ><input type="radio" name="ask" value="certs" /> list
-                certificates</label
-              >
-              <label
-                ><input type="radio" name="ask" value="arrays" /> list byte
-                arrays</label
-              >
-            </div>
-          </details>
         </section>
 
         <section class="card warn" id="apk-cors" hidden>
           <div class="card-head">
-            <h2 id="cors-title">automatic download blocked</h2>
             <button type="button" class="btn small" id="cors-dismiss">
               back
             </button>
+            <span class="pill secret" id="cors-title"
+              >automatic download blocked</span
+            >
           </div>
           <p class="warn-text">
             this host does not allow cross-site browser fetches (CORS). save the
@@ -145,11 +124,11 @@
           <div class="step">
             <div class="step-num">1</div>
             <div class="step-body">
-              <p class="step-title">
-                <strong id="cors-step1">download the APK to this device</strong>
+              <p class="step-title" id="cors-step1">
+                download the APK to this device
               </p>
               <a
-                class="btn primary"
+                class="btn"
                 id="cors-download"
                 target="_blank"
                 rel="noopener noreferrer"
@@ -161,9 +140,7 @@
           <div class="step">
             <div class="step-num">2</div>
             <div class="step-body">
-              <p class="step-title">
-                <strong>select the downloaded file</strong>
-              </p>
+              <p class="step-title">select the downloaded file</p>
               <div class="dropzone" id="drop-cors" tabindex="0" role="button">
                 <strong id="drop-cors-title"
                   >drop the APK here or click to choose</strong
@@ -173,6 +150,19 @@
             </div>
           </div>
         </section>
+
+        <section class="card" id="action-card">
+          <div class="action-grid">
+            <button type="button" class="btn" data-mode="">extract keys</button>
+            <button type="button" class="btn" data-mode="certs">
+              list keys
+            </button>
+            <button type="button" class="btn" data-mode="arrays">
+              list byte arrays
+            </button>
+          </div>
+          <p class="note" id="fetching" hidden>fetching...</p>
+        </section>
       </form>
 
       <section class="card" id="made" hidden>
@@ -181,10 +171,7 @@
           <span class="pill" id="made-badge" hidden></span>
         </div>
         <div id="files"></div>
-        <details id="log-details">
-          <summary id="log-summary">log</summary>
-          <pre id="log"></pre>
-        </details>
+        <pre id="log"></pre>
       </section>
 
       <footer>

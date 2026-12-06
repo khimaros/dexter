@@ -3,14 +3,15 @@
 // the apk the config named
 
 import { read, share } from "./fragment.js";
-import init, { apk_url, extract, metadata_url, plan, qr, template } from "./pkg/dexter_web.js";
+import { highlightToml } from "./toml.js";
+import init, { apk_url, extract, metadata_url, plan, qr } from "./pkg/dexter_web.js";
 
 const form = document.getElementById("run");
 const config = document.getElementById("config");
 const configText = document.getElementById("config-text");
+const configHighlight = document.getElementById("config-highlight");
 const configBadge = document.getElementById("config-badge");
-const configEditor = document.getElementById("config-editor");
-const toggleEdit = document.getElementById("toggle-edit");
+const configError = document.getElementById("config-error");
 const sharedError = document.getElementById("shared-error");
 const sharing = document.getElementById("sharing");
 const apk = document.getElementById("apk");
@@ -21,40 +22,44 @@ const apkUrlText = document.getElementById("apk-url-text");
 const apkDropView = document.getElementById("apk-drop-view");
 const dropApkTitle = document.getElementById("drop-apk-title");
 const dropApkSub = document.getElementById("drop-apk-sub");
-const apkRerun = document.getElementById("apk-rerun");
+const btnClearApk = document.getElementById("btn-clear-apk");
+const actionCard = document.getElementById("action-card");
+const modeButtons = Array.from(document.querySelectorAll("#action-card button[data-mode]"));
 const apkCors = document.getElementById("apk-cors");
 const corsTitle = document.getElementById("cors-title");
 const corsStep1 = document.getElementById("cors-step1");
 const corsDownload = document.getElementById("cors-download");
 const corsUrl = document.getElementById("cors-url");
 const dropCorsTitle = document.getElementById("drop-cors-title");
-const modeSummary = document.getElementById("mode-summary");
 const fetching = document.getElementById("fetching");
 const made = document.getElementById("made");
 const madeTitle = document.getElementById("made-title");
 const madeBadge = document.getElementById("made-badge");
 const files = document.getElementById("files");
-const logDetails = document.getElementById("log-details");
-const logSummary = document.getElementById("log-summary");
 const log = document.getElementById("log");
 
 let offered = [];
 let pickedFile = null;
 let configSource = "";
+let pendingMode = null;
 
 await init();
 
-function defaultApk(text) {
-  if (!text.trim()) return null;
+function inspectConfig(text) {
+  if (!text.trim()) return { status: "empty", apk: null, error: "" };
   try {
     const named = metadata_url(text);
-    if (named && /^https?:\/\//i.test(named)) return { kind: "metadata", url: named };
+    if (named && /^https?:\/\//i.test(named)) {
+      return { status: "valid", apk: { kind: "metadata", url: named }, error: "" };
+    }
     const at = apk_url(text);
-    if (at && /^https?:\/\//i.test(at)) return { kind: "url", url: at };
-  } catch {
-    return null;
+    if (at && /^https?:\/\//i.test(at)) {
+      return { status: "valid", apk: { kind: "url", url: at }, error: "" };
+    }
+    return { status: "valid", apk: null, error: "" };
+  } catch (why) {
+    return { status: "invalid", apk: null, error: why?.message || String(why) };
   }
-  return null;
 }
 
 function fileNameOf(at) {
@@ -80,41 +85,58 @@ function setBadge(el, text, kind = "") {
   el.className = kind ? `pill ${kind}` : "pill";
 }
 
-function refreshView() {
-  const hasConfig = Boolean(configText.value.trim());
-  if (!hasConfig) {
-    setBadge(configBadge, "no config loaded", "muted");
-  } else if (configSource) {
-    setBadge(configBadge, configSource);
-  } else {
-    setBadge(configBadge, "config ready");
-  }
-  toggleEdit.textContent = configEditor.hidden ? "edit config" : "hide config";
+function syncHighlight() {
+  configHighlight.innerHTML = configText.value ? highlightToml(configText.value) : "";
+  configHighlight.scrollTop = configText.scrollTop;
+  configHighlight.scrollLeft = configText.scrollLeft;
+}
 
-  const found = defaultApk(configText.value);
+function refreshView() {
+  syncHighlight();
+  const state = inspectConfig(configText.value);
+  if (state.status === "empty") {
+    setBadge(configBadge, "no config", "muted");
+    configError.hidden = true;
+    configError.textContent = "";
+  } else if (state.status === "invalid") {
+    setBadge(configBadge, "invalid config", "secret");
+    configError.hidden = false;
+    configError.textContent = state.error;
+  } else {
+    const suffix = configSource ? ` (${configSource})` : "";
+    setBadge(configBadge, `valid config${suffix}`);
+    configError.hidden = true;
+    configError.textContent = "";
+  }
+
+  const found = state.apk;
   const showUrl = Boolean(found && !pickedFile);
   apkUrlView.hidden = !showUrl;
   apkDropView.hidden = showUrl;
   if (showUrl) {
-    apkUrlLabel.textContent = found.kind === "metadata" ? "signed metadata" : "config URL";
+    apkUrlLabel.textContent = found.kind === "metadata" ? "metadata from config" : "URL from config";
     apkUrlText.textContent = found.url;
   } else if (pickedFile) {
-    dropApkTitle.textContent = `selected: ${pickedFile.name}`;
+    dropApkTitle.textContent = `loaded: ${pickedFile.name}`;
     dropApkSub.textContent = "drop or click to choose a different APK";
-    apkRerun.hidden = false;
+    btnClearApk.hidden = false;
   } else {
     dropApkTitle.textContent = "drop an APK file here or click to choose";
     dropApkSub.textContent = "extraction runs automatically once selected";
-    apkRerun.hidden = true;
+    btnClearApk.hidden = true;
   }
+
+  const ready = Boolean(pickedFile || found) && state.status !== "invalid";
+  for (const btn of modeButtons) btn.disabled = !ready;
 }
 
 function showCorsRecovery(url, kind) {
   const name = fileNameOf(url);
   apkCard.hidden = true;
+  actionCard.hidden = true;
   apkCors.hidden = false;
   made.hidden = true;
-  corsTitle.textContent = `automatic download blocked by ${hostOf(url)}`;
+  corsTitle.textContent = `blocked by ${hostOf(url)}`;
   corsStep1.textContent = kind === "metadata"
     ? "open the repository and download the APK"
     : "download the APK to this device";
@@ -129,6 +151,7 @@ function showCorsRecovery(url, kind) {
 function hideCorsRecovery() {
   apkCors.hidden = true;
   apkCard.hidden = false;
+  actionCard.hidden = false;
 }
 
 // a link may carry its own config, apk url and digest included, which is
@@ -138,8 +161,6 @@ try {
   const carried = await read(location.hash);
   if (carried?.config) {
     configText.value = carried.config;
-    configSource = "config loaded from link";
-    configEditor.hidden = true;
   }
 } catch (why) {
   sharedError.hidden = false;
@@ -147,15 +168,13 @@ try {
 }
 refreshView();
 
-toggleEdit.addEventListener("click", () => {
-  configEditor.hidden = !configEditor.hidden;
-  refreshView();
-});
-
 document.getElementById("pick-config").addEventListener("click", () => config.click());
-document.getElementById("template").addEventListener("click", () => {
-  configText.value = template();
-  configSource = "template loaded";
+document.getElementById("clear-config").addEventListener("click", () => {
+  configText.value = "";
+  config.value = "";
+  configSource = "";
+  sharing.hidden = true;
+  if (location.hash) history.replaceState(null, "", location.href.split("#")[0]);
   hideCorsRecovery();
   refreshView();
 });
@@ -164,7 +183,7 @@ config.addEventListener("change", async () => {
   const given = config.files[0];
   if (!given) return;
   configText.value = await given.text();
-  configSource = `config: ${given.name}`;
+  configSource = given.name;
   hideCorsRecovery();
   refreshView();
 });
@@ -173,6 +192,11 @@ configText.addEventListener("input", () => {
   configSource = "";
   hideCorsRecovery();
   refreshView();
+});
+
+configText.addEventListener("scroll", () => {
+  configHighlight.scrollTop = configText.scrollTop;
+  configHighlight.scrollLeft = configText.scrollLeft;
 });
 
 function wireDropzone(zone) {
@@ -198,8 +222,8 @@ function wireDropzone(zone) {
 
 wireDropzone(document.getElementById("drop-apk"));
 wireDropzone(document.getElementById("drop-cors"));
-document.getElementById("btn-pick-alt").addEventListener("click", () => apk.click());
-document.getElementById("btn-clear-apk").addEventListener("click", () => {
+btnClearApk.addEventListener("click", (event) => {
+  event.stopPropagation();
   pickedFile = null;
   apk.value = "";
   refreshView();
@@ -212,16 +236,15 @@ apk.addEventListener("change", () => {
 
 function chooseApk(file) {
   pickedFile = file;
+  const mode = pendingMode;
+  pendingMode = null;
   hideCorsRecovery();
   refreshView();
-  work();
+  work(mode);
 }
 
-for (const radio of form.elements.ask) {
-  radio.addEventListener("change", () => {
-    const labels = { "": "extract", certs: "list certificates", arrays: "list byte arrays" };
-    modeSummary.textContent = `advanced (mode: ${labels[form.elements.ask.value] || "extract"})`;
-  });
+for (const btn of modeButtons) {
+  btn.addEventListener("click", () => work(btn.dataset.mode || null));
 }
 
 // a link to this page with the config it holds now, and its qr code, so a phone
@@ -263,39 +286,33 @@ document.getElementById("copy-share").addEventListener("click", async () => {
 
 form.addEventListener("submit", (event) => {
   event.preventDefault();
-  work();
+  work(null);
 });
 
-async function work() {
+async function work(mode = null) {
   for (const blob of offered) URL.revokeObjectURL(blob);
   offered = [];
   files.replaceChildren();
-  const mode = form.elements.ask.value || null;
   made.hidden = false;
   madeTitle.textContent = mode ? "output" : "extracted files";
   madeBadge.hidden = true;
   log.textContent = "reading the APK...";
-  logSummary.textContent = "log";
-  logDetails.open = true;
 
   try {
     const text = configText.value;
     const asked = await source(text);
     const answer = JSON.parse(extract(text, asked.name, asked.bytes, asked.wanted, mode));
-    const lines = answer.log.trim() ? answer.log.trim().split("\n").length : 0;
     log.textContent = answer.log || "(empty)";
-    logSummary.textContent = `log (${lines} line${lines === 1 ? "" : "s"})`;
     offer(answer.files, Boolean(mode));
   } catch (why) {
     if (why?.cors) {
+      pendingMode = mode;
       showCorsRecovery(why.url, why.kind);
       return;
     }
     madeBadge.hidden = false;
     setBadge(madeBadge, "error", "secret");
     log.textContent = why?.message || String(why);
-    logSummary.textContent = "log";
-    logDetails.open = true;
   }
 }
 
@@ -343,18 +360,15 @@ async function take(at, kind) {
 function offer(list, isDump) {
   if (isDump) {
     madeBadge.hidden = true;
-    logDetails.open = true;
     return;
   }
   if (!list.length) {
     madeBadge.hidden = false;
     setBadge(madeBadge, "0 files", "muted");
-    logDetails.open = true;
     return;
   }
   madeBadge.hidden = false;
   setBadge(madeBadge, `${list.length} file${list.length === 1 ? "" : "s"} ready`);
-  logDetails.open = false;
 
   for (const one of list) {
     const bytes = Uint8Array.from(atob(one.bytes), (each) => each.charCodeAt(0));
@@ -364,20 +378,8 @@ function offer(list, isDump) {
     const row = document.createElement("div");
     row.className = "file-row";
 
-    const info = document.createElement("div");
-    const name = document.createElement("strong");
-    name.className = "mono";
-    name.textContent = one.name;
-    info.appendChild(name);
-    if (one.secret) {
-      const tag = document.createElement("span");
-      tag.className = "pill secret";
-      tag.textContent = "private key";
-      info.append(" ", tag);
-    }
-
-    const actions = document.createElement("div");
-    actions.className = "row";
+    const left = document.createElement("div");
+    left.className = "row";
     const save = document.createElement("a");
     save.className = "btn small";
     save.href = blob;
@@ -387,8 +389,17 @@ function offer(list, isDump) {
     qrBtn.type = "button";
     qrBtn.className = "btn small";
     qrBtn.textContent = "show QR";
-    actions.append(save, qrBtn);
-    row.append(info, actions);
+    const name = document.createElement("strong");
+    name.className = "mono";
+    name.textContent = one.name;
+    left.append(save, qrBtn, name);
+    row.append(left);
+    if (one.secret) {
+      const tag = document.createElement("span");
+      tag.className = "pill secret";
+      tag.textContent = "private key";
+      row.append(tag);
+    }
 
     const qrHolder = document.createElement("div");
     qrHolder.className = "file-qr";

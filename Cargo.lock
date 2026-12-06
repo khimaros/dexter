@@ -248,14 +248,14 @@ dependencies = [
 
 [[package]]
 name = "dexter-cli"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "dexter-core",
 ]
 
 [[package]]
 name = "dexter-core"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "aes",
  "base64",
@@ -279,7 +279,7 @@ dependencies = [
 
 [[package]]
 name = "dexter-web"
-version = "0.1.0"
+version = "0.2.0"
 dependencies = [
  "base64",
  "dexter-core",

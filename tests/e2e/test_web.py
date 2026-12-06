@@ -191,6 +191,27 @@ class Page(unittest.TestCase):
                 self.assertTrue((ROOT / "web" / each).is_file(), f"{each} is not there")
         self.assertTrue(BUNDLE.is_file(), f"{BUNDLE} is not built; run make web")
 
+    def test_toml_highlighter_escapes_html_and_marks_tokens(self):
+        if not shutil.which("node"):
+            raise unittest.SkipTest("node is not installed")
+        sample = '[apk]\npath = "https://example.org/<script>" # note\nnewest = true\nstate = 48\n'
+        script = (
+            f'import {{ highlightToml }} from {json.dumps(str(ROOT / "web" / "toml.js"))};'
+            f'process.stdout.write(highlightToml({json.dumps(sample)}));'
+        )
+        done = subprocess.run(["node", "--input-type=module", "-e", script],
+                              capture_output=True, text=True)
+        self.assertEqual(done.returncode, 0, done.stderr)
+        html = done.stdout
+        self.assertNotIn("<script>", html)
+        self.assertIn("&lt;script&gt;", html)
+        self.assertIn('class="hl-section"', html)
+        self.assertIn('class="hl-key"', html)
+        self.assertIn('class="hl-string"', html)
+        self.assertIn('class="hl-bool"', html)
+        self.assertIn('class="hl-number"', html)
+        self.assertIn('class="hl-comment"', html)
+
 
 if __name__ == "__main__":
     unittest.main()
