@@ -1,0 +1,13 @@
+[package]
+name = "dexter-cli"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "extract an apk's certificates and the private keys its code keeps encrypted"
+
+[[bin]]
+name = "dexter"
+path = "src/main.rs"
+
+[dependencies]
+dexter-core = { workspace = true, features = ["qrcode"] }

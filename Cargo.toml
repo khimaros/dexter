@@ -1,0 +1,25 @@
+[workspace]
+resolver = "2"
+members = ["crates/dexter-core", "crates/dexter-cli", "crates/dexter-web"]
+
+[workspace.package]
+version = "0.1.0"
+edition = "2024"
+license = "GPL-3.0-or-later"
+
+[workspace.dependencies]
+dexter-core = { path = "crates/dexter-core" }
+base64 = "0.22"
+cbc = { version = "0.2", features = ["alloc"] }
+aes = "0.9"
+ecdsa = "0.17"
+flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
+p256 = { version = "0.14", default-features = false, features = ["arithmetic", "pkcs8", "ecdsa"] }
+p384 = { version = "0.14", default-features = false, features = ["arithmetic", "pkcs8", "ecdsa"] }
+regex = "1"
+rsa = { version = "0.10", default-features = false, features = ["pkcs1v15", "encoding", "std"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+sha2 = "0.11"
+signature = "3"
+toml = "0.9"

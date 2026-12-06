@@ -1,6 +1,6 @@
 #!/usr/bin/env python3
-"""end to end tests for dexter.py: the tool as a command, a synthetic apk as the
-app it reads, and the android auto apk when it is cached.
+"""end to end tests for the dexter command: the tool as a command, a synthetic
+apk as the app it reads, and the android auto apk when it is cached.
 
 the synthetic app's mixer is written out below and not imported, so that the
 config under test is checked against a second, independent reading of what a
@@ -9,21 +9,18 @@ protocol code it drives."""
 
 import hashlib
 import pathlib
+import shutil
 import subprocess
 import sys
 import tempfile
-import tomllib
 import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
-sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(pathlib.Path(__file__).parent))
 
 import fakeapk
 
-import dexter
-
-DEXTER = ROOT / "dexter.py"
+DEXTER = ROOT / "target" / "debug" / "dexter"
 ANDROID_AUTO_APK = (pathlib.Path.home() / ".cache/behead/apk"
                     / "com.google.android.projection.gearhead")
 ANDROID_AUTO_CONFIG = "com.google.android.projection.gearhead"
@@ -106,7 +103,14 @@ CIPHER = '["openssl", "enc", "-aes-128-cbc", "-d", "-K", "{key}", "-iv", "{iv}"]
 
 
 def run(*args):
-    return subprocess.run([sys.executable, DEXTER, *args], capture_output=True, text=True)
+    return subprocess.run([DEXTER, *args], capture_output=True, text=True)
+
+
+class Built(unittest.TestCase):
+    @classmethod
+    def setUpClass(cls):
+        if not DEXTER.is_file():
+            raise unittest.SkipTest(f"{DEXTER} is not built; run make")
 
 
 def mix(data, state, source):
@@ -142,12 +146,13 @@ def openssl(*args, pem=""):
     return done.stdout
 
 
-class Synthetic(unittest.TestCase):
+class Synthetic(Built):
     """a whole app, described only by a config: its mixer, its authority, the
     cipher protecting its key and the size of that key"""
 
     @classmethod
     def setUpClass(cls):
+        super().setUpClass()
         cls.home = tempfile.TemporaryDirectory()
         directory = pathlib.Path(cls.home.name)
         cls.root_pem, cls.leaf_pem, cls.leaf_key = fakeapk.authority_and_leaf(directory)
@@ -217,12 +222,35 @@ class Synthetic(unittest.TestCase):
         self.assertIn("source filters keep 2", done.stdout)
         self.assertIn("blob filters keep 3", done.stdout)
 
+    def test_the_apk_a_config_globs_for_is_the_newest_version_code(self):
+        """by number, so 100 is newer than 20 and 3"""
+        home = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        for version in ("100", "20", "3"):
+            (home / version).mkdir()
+            shutil.copyfile(self.apk, home / version / "base.apk")
+        (home / "20" / "base.apk").write_bytes(b"not an apk")
+        (home / "3" / "base.apk").write_bytes(b"not an apk")
+        config = home / "glob.toml"
+        config.write_text(self.text(apk=home / "*" / "base.apk"))
+        done = run(str(config), "--out", home / "out")
+        self.assertEqual(done.returncode, 0, done.stderr)
+        self.assertEqual((home / "out" / "synthetic-phone.key").read_text(), self.leaf_key)
 
-class PlaintextKey(unittest.TestCase):
+    def test_never_writes_outside_the_output_directory(self):
+        home = pathlib.Path(self.enterContext(tempfile.TemporaryDirectory()))
+        config = home / "escape.toml"
+        config.write_text(self.text().replace('file = "ca.crt"', 'file = "../escape.crt"'))
+        done = run(str(config), "--out", home / "out")
+        self.assertNotEqual(done.returncode, 0, done.stdout)
+        self.assertFalse((home / "escape.crt").exists())
+
+
+class PlaintextKey(Built):
     """an app that keeps its key in the clear, with no derivation to replay"""
 
     @classmethod
     def setUpClass(cls):
+        super().setUpClass()
         cls.home = tempfile.TemporaryDirectory()
         directory = pathlib.Path(cls.home.name)
         cls.root_pem, cls.leaf_pem, cls.leaf_key = fakeapk.authority_and_leaf(directory)
@@ -249,11 +277,12 @@ class PlaintextKey(unittest.TestCase):
         self.assertIn("no private key", done.stdout)
 
 
-class ConfigErrors(unittest.TestCase):
+class ConfigErrors(Built):
     """a config is data, so a wrong one has to be refused by name"""
 
     @classmethod
     def setUpClass(cls):
+        super().setUpClass()
         cls.home = tempfile.TemporaryDirectory()
         cls.config = pathlib.Path(cls.home.name) / "broken.toml"
 
@@ -295,29 +324,25 @@ class ConfigErrors(unittest.TestCase):
         self.reject(BROKEN.format(update="v", decrypt=CIPHER).replace("state = 32", "state = 8"),
                     "runs past derive.state")
 
-
-class Template(unittest.TestCase):
-    """configs/template.toml is the documentation of the defaults, so it may
-    not drift from them"""
-
-    def test_the_template_says_what_the_tool_assumes(self):
-        template = tomllib.loads((ROOT / "configs" / "template.toml").read_text())
-        self.assertEqual(dexter.overlay(dexter.DEFAULTS, template), template)
+    def test_an_inverted_slice(self):
+        self.reject(BROKEN.format(update="v", decrypt=CIPHER).replace("[0, 16]", "[16, 0]"),
+                    "derive.key_slice")
 
 
-class AndroidAuto(unittest.TestCase):
+class AndroidAuto(Built):
     """the config for the app the tool was written for, against the apk itself.
     it is a download, so it is skipped rather than fetched"""
 
     @classmethod
     def setUpClass(cls):
+        super().setUpClass()
         versions = sorted(ANDROID_AUTO_APK.glob("*/base.apk"))
         if not versions:
             raise unittest.SkipTest(f"no android auto apk under {ANDROID_AUTO_APK}")
         cls.version = versions[-1].parent.name
         cls.home = tempfile.TemporaryDirectory()
         cls.out = pathlib.Path(cls.home.name)
-        cls.done = run(ANDROID_AUTO_CONFIG, "--out", cls.out)
+        cls.done = run(ANDROID_AUTO_CONFIG, "--apk", str(versions[-1]), "--out", cls.out)
 
     @classmethod
     def tearDownClass(cls):

@@ -1,0 +1,16 @@
+[package]
+name = "dexter-web"
+version.workspace = true
+edition.workspace = true
+license.workspace = true
+description = "dexter in the browser: nothing is uploaded anywhere"
+
+[lib]
+crate-type = ["cdylib", "rlib"]
+
+[dependencies]
+dexter-core = { workspace = true, features = ["qrcode"] }
+base64.workspace = true
+serde.workspace = true
+serde_json.workspace = true
+wasm-bindgen = "0.2"

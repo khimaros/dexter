@@ -2,12 +2,31 @@
 # nothing. copy this, delete what does not apply, and read what is left. run a
 # new apk through `--dump certs` and `--dump arrays` to see what to point at.
 
-# where the apk comes from when --apk does not say. the pattern is a shell glob
-# and ~ is expanded; a match on a directory name of version codes picks the
-# newest, which is what a cache of downloaded apks looks like.
+# where the apk comes from when --apk does not say: a path, a shell glob, or an
+# http, https, ftp or file url, downloaded with curl or wget. ~ is expanded; a
+# glob matching a directory name of version codes picks the newest, which is
+# what a cache of downloaded apks looks like. the page reaches a url only, from
+# a host that allows it, and a picked file takes the place of all of this.
 [apk]
 path = "~/.cache/dexter/com.example.app/*/base.apk"
 newest = true
+# what the apk's sha-256 has to be, for an apk read from a url or from a cache
+# someone else filled. an empty checksum asks for nothing
+sha256 = ""
+
+# where an apk comes from when it is not on disk yet, and what says it is the
+# apk it claims to be. metadata signed with a signify ed25519 key is worth more
+# than a checksum of your own, since it names both the apk's digest and the
+# digest of the certificate the apk is signed with, and both are checked before
+# the apk is read. leave metadata empty to read what is on disk and nothing
+# more. {repo} is the url the metadata was read from, without its file name
+[fetch]
+metadata = ""
+key = ""
+package = ""
+version = ""
+apk = ""
+url = "{repo}/packages/{package}/{version}/{apk}"
 
 [scan]
 # which entries of the apk are code, as a regular expression. one dex per apk
@@ -70,9 +89,12 @@ certificates = "all"
 # written to the decrypt command as hex.
 key_slice = [0, 32]
 iv_slice = [32, 48]
-# the command that turns a blob back into a key, with the state's own bytes
-# filled in as hex: {key}, {iv} and {state}, which is the two joined
-decrypt = ["openssl", "enc", "-aes-256-cbc", "-d", "-K", "{key}", "-iv", "{iv}"]
+# the cipher that turns a blob back into a key. a built-in one -- aes-128-cbc,
+# aes-192-cbc or aes-256-cbc -- is done by the tool itself, which is what the
+# browser has to have. a command may be named instead, with the state's own
+# bytes filled in as hex: {key}, {iv} and {state}, which is the two joined
+decrypt = ["aes-256-cbc"]
+# decrypt = ["openssl", "enc", "-aes-256-cbc", "-d", "-K", "{key}", "-iv", "{iv}"]
 
 # the byte[] literals a step may be keyed from, and the ones that could be the
 # encrypted key. 0 means no bound, and a source of "none" mixes over nothing.

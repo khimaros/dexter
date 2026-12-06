@@ -1,3 +1,6 @@
-__pycache__
 configs/*.toml
 !configs/template.toml
+__pycache__/
+*.pyc
+target/
+web/pkg/

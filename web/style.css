@@ -1,0 +1,354 @@
+/* clean single-column layout for desktop and mobile */
+:root {
+  color-scheme: light dark;
+  --bg: #ffffff;
+  --fg: #14171a;
+  --muted: #5b6570;
+  --surface: #f6f8fa;
+  --surface-2: #eef2f6;
+  --edge: #d8dee4;
+  --accent: #0f6cbd;
+  --accent-hover: #115ea3;
+  --accent-fg: #ffffff;
+  --ok-bg: #edf7f0;
+  --ok-edge: #9ad1ab;
+  --ok-fg: #1b5e32;
+  --warn-bg: #fff7e6;
+  --warn-edge: #f0c36d;
+  --warn-fg: #7a4f01;
+  --radius: 10px;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root {
+    --bg: #0f1216;
+    --fg: #e6edf3;
+    --muted: #8b949e;
+    --surface: #161b22;
+    --surface-2: #1f2630;
+    --edge: #30363d;
+    --accent: #388bfd;
+    --accent-hover: #58a6ff;
+    --accent-fg: #ffffff;
+    --ok-bg: #11261a;
+    --ok-edge: #26593a;
+    --ok-fg: #6ee79a;
+    --warn-bg: #2a200c;
+    --warn-edge: #6e4e12;
+    --warn-fg: #f5c26b;
+  }
+}
+
+* {
+  box-sizing: border-box;
+}
+
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--fg);
+  font: 15px/1.55 system-ui, -apple-system, sans-serif;
+}
+
+main {
+  max-width: 42rem;
+  margin: 2rem auto 4rem;
+  padding: 0 1rem;
+}
+
+header {
+  margin-bottom: 1.4rem;
+}
+
+h1 {
+  margin: 0 0 0.2rem;
+  font-size: 1.65rem;
+  letter-spacing: -0.025em;
+}
+
+h2 {
+  margin: 0 0 0.4rem;
+  font-size: 1.05rem;
+}
+
+.lede {
+  margin: 0;
+  color: var(--muted);
+}
+
+.card {
+  background: var(--surface);
+  border: 1px solid var(--edge);
+  border-radius: var(--radius);
+  padding: 1rem 1.15rem;
+  margin-bottom: 1rem;
+}
+
+.card.warn {
+  background: var(--warn-bg);
+  border-color: var(--warn-edge);
+}
+
+.card-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+  margin-bottom: 0.65rem;
+}
+
+.card-head:last-child {
+  margin-bottom: 0;
+}
+
+.card-head h2 {
+  margin: 0;
+}
+
+.pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  padding: 0.2rem 0.6rem;
+  border-radius: 999px;
+  font-size: 0.82rem;
+  font-weight: 500;
+  border: 1px solid var(--ok-edge);
+  background: var(--ok-bg);
+  color: var(--ok-fg);
+}
+
+.pill.muted {
+  border-color: var(--edge);
+  background: var(--bg);
+  color: var(--muted);
+}
+
+.pill.secret {
+  border-color: var(--warn-edge);
+  background: var(--warn-bg);
+  color: var(--warn-fg);
+}
+
+.row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.55rem;
+}
+
+.editor-tools,
+.apk-actions,
+.mode-choices {
+  margin-top: 0.65rem;
+}
+
+#sharing {
+  margin-top: 0.8rem;
+  padding-top: 0.75rem;
+  border-top: 1px solid var(--edge);
+}
+
+.btn {
+  font: inherit;
+  font-weight: 500;
+  padding: 0.5rem 1rem;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+  background: var(--bg);
+  color: var(--fg);
+  cursor: pointer;
+  text-decoration: none;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+}
+
+.btn:hover {
+  background: var(--surface-2);
+}
+
+.btn.primary {
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-fg);
+}
+
+.btn.primary:hover {
+  background: var(--accent-hover);
+  border-color: var(--accent-hover);
+}
+
+.btn.small {
+  padding: 0.3rem 0.7rem;
+  font-size: 0.85rem;
+}
+
+.note {
+  margin: 0.35rem 0;
+  color: var(--muted);
+  font-size: 0.9rem;
+}
+
+.warn-text {
+  color: var(--warn-fg);
+  font-size: 0.9rem;
+  margin: 0.3rem 0;
+}
+
+.mono,
+code {
+  font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
+  font-size: 0.82rem;
+  word-break: break-all;
+}
+
+label {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  cursor: pointer;
+}
+
+textarea {
+  width: 100%;
+  margin-top: 0.6rem;
+  padding: 0.65rem 0.75rem;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  background: var(--bg);
+  color: var(--fg);
+  font: 0.82rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  resize: vertical;
+}
+
+.step {
+  display: flex;
+  gap: 0.75rem;
+  align-items: flex-start;
+  margin: 0.85rem 0;
+}
+
+.step-num {
+  flex: none;
+  width: 1.55rem;
+  height: 1.55rem;
+  border-radius: 999px;
+  background: var(--bg);
+  border: 1px solid var(--warn-edge);
+  color: var(--warn-fg);
+  display: grid;
+  place-items: center;
+  font-size: 0.8rem;
+  font-weight: 600;
+  margin-top: 0.1rem;
+}
+
+.step-body {
+  flex: 1;
+  min-width: 0;
+}
+
+.step-title {
+  margin: 0 0 0.45rem;
+}
+
+.dropzone {
+  margin-top: 0.4rem;
+  padding: 1.15rem 1rem;
+  border: 1.5px dashed var(--edge);
+  border-radius: 8px;
+  background: var(--bg);
+  text-align: center;
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
+}
+
+.dropzone:hover,
+.dropzone.dragging {
+  border-color: var(--accent);
+  background: var(--surface-2);
+}
+
+.dropzone strong {
+  display: block;
+  margin-bottom: 0.15rem;
+}
+
+details {
+  margin-top: 0.7rem;
+}
+
+summary {
+  cursor: pointer;
+  color: var(--muted);
+  font-size: 0.88rem;
+  user-select: none;
+}
+
+.file-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.6rem;
+  padding: 0.7rem 0;
+  border-top: 1px solid var(--edge);
+}
+
+.file-row:first-of-type {
+  border-top: none;
+  padding-top: 0.2rem;
+}
+
+.file-qr {
+  padding-bottom: 0.6rem;
+}
+
+/* black on white regardless of theme so phone scanners read reliably */
+.qr-box {
+  margin-top: 0.55rem;
+  padding: 0.55rem;
+  width: fit-content;
+  background: #ffffff;
+  border-radius: 8px;
+  border: 1px solid var(--edge);
+}
+
+.qr-box:empty {
+  display: none;
+}
+
+.qr-box svg {
+  display: block;
+  width: min(24rem, 100%);
+  height: auto;
+}
+
+#share-link {
+  display: block;
+}
+
+pre {
+  margin: 0.5rem 0 0;
+  padding: 0.7rem 0.8rem;
+  border-radius: 8px;
+  background: var(--bg);
+  border: 1px solid var(--edge);
+  font: 0.8rem/1.45 ui-monospace, SFMono-Regular, Menlo, monospace;
+  white-space: pre-wrap;
+  word-break: break-word;
+}
+
+footer {
+  margin-top: 2rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid var(--edge);
+  color: var(--muted);
+  font-size: 0.84rem;
+}
+
+[hidden] {
+  display: none !important;
+}

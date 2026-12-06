@@ -1,0 +1,126 @@
+# binaries attached to a github release whenever a vX.Y.Z tag is pushed
+name: release
+
+on:
+  push:
+    tags:
+      - "v[0-9]*.[0-9]*.[0-9]*"
+
+permissions:
+  contents: read
+
+env:
+  CARGO_PROFILE_RELEASE_STRIP: symbols
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    steps:
+      - name: check tag format
+        run: |
+          if [[ ! "$GITHUB_REF_NAME" =~ ^v[0-9]+\.[0-9]+\.[0-9]+$ ]]; then
+            echo "tag $GITHUB_REF_NAME does not match vX.Y.Z" >&2
+            exit 1
+          fi
+      - uses: actions/checkout@v4
+      # rustup reads rust-toolchain.toml for the pinned version
+      - run: rustup toolchain install
+      - run: cargo test --workspace --locked
+      - run: cargo build --workspace --locked
+      - run: python3 -m unittest tests/e2e/test_extract.py tests/e2e/test_fetch.py -v
+
+  build:
+    needs: test
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - target: x86_64-unknown-linux-musl
+            os: ubuntu-latest
+            archive: tar.gz
+            bin: dexter
+          - target: aarch64-unknown-linux-musl
+            os: ubuntu-latest
+            archive: tar.gz
+            bin: dexter
+          - target: aarch64-apple-darwin
+            os: macos-latest
+            archive: tar.gz
+            bin: dexter
+          - target: x86_64-apple-darwin
+            os: macos-latest
+            archive: tar.gz
+            bin: dexter
+          - target: x86_64-pc-windows-msvc
+            os: windows-latest
+            archive: zip
+            bin: dexter.exe
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: install toolchain and target
+        shell: bash
+        run: |
+          rustup toolchain install
+          rustup target add "${{ matrix.target }}"
+      - name: build release binary
+        shell: bash
+        env:
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+          CARGO_TARGET_X86_64_UNKNOWN_LINUX_MUSL_RUSTFLAGS: -C link-self-contained=yes
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_LINKER: rust-lld
+          CARGO_TARGET_AARCH64_UNKNOWN_LINUX_MUSL_RUSTFLAGS: -C link-self-contained=yes
+        run: cargo build --release --locked --package dexter-cli --target "${{ matrix.target }}"
+      - name: package tar.gz
+        if: matrix.archive == 'tar.gz'
+        shell: bash
+        run: |
+          name="dexter-${GITHUB_REF_NAME}-${{ matrix.target }}"
+          mkdir -p "dist/${name}/configs"
+          cp "target/${{ matrix.target }}/release/${{ matrix.bin }}" "dist/${name}/"
+          cp LICENSE README.md "dist/${name}/"
+          cp configs/template.toml "dist/${name}/configs/"
+          tar -C dist -czf "dist/${name}.tar.gz" "${name}"
+          rm -rf "dist/${name}"
+      - name: package zip
+        if: matrix.archive == 'zip'
+        shell: pwsh
+        run: |
+          $name = "dexter-$env:GITHUB_REF_NAME-${{ matrix.target }}"
+          New-Item -ItemType Directory -Force -Path "dist\$name\configs" | Out-Null
+          Copy-Item "target\${{ matrix.target }}\release\${{ matrix.bin }}" "dist\$name\"
+          Copy-Item LICENSE, README.md "dist\$name\"
+          Copy-Item configs\template.toml "dist\$name\configs\"
+          Compress-Archive -Path "dist\$name" -DestinationPath "dist\$name.zip"
+          Remove-Item -Recurse -Force "dist\$name"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dexter-${{ matrix.target }}
+          path: dist/dexter-*
+
+  publish:
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: dist
+          merge-multiple: true
+      - name: write checksums
+        run: |
+          cd dist
+          sha256sum dexter-* > SHA256SUMS
+      - name: attach to github release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
+            gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
+          else
+            gh release create "$GITHUB_REF_NAME" dist/* \
+              --repo "$GITHUB_REPOSITORY" \
+              --title "$GITHUB_REF_NAME" \
+              --generate-notes
+          fi

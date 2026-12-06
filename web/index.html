@@ -1,0 +1,199 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>dexter</title>
+    <link rel="stylesheet" href="style.css" />
+  </head>
+  <body>
+    <main>
+      <header>
+        <h1>dexter</h1>
+        <p class="lede">
+          extract certificates and encrypted private keys from an APK locally in
+          your browser.
+        </p>
+      </header>
+
+      <p class="card warn warn-text" id="shared-error" hidden></p>
+
+      <form id="run">
+        <section class="card" id="config-card">
+          <div class="card-head">
+            <span class="pill muted" id="config-badge">no config loaded</span>
+            <div class="row">
+              <button type="button" class="btn small" id="toggle-edit">
+                edit config
+              </button>
+              <button type="button" class="btn small" id="share">
+                share QR
+              </button>
+            </div>
+          </div>
+
+          <div id="config-editor">
+            <div class="row editor-tools">
+              <input type="file" id="config" accept=".toml,text/plain" hidden />
+              <button type="button" class="btn small" id="pick-config">
+                pick .toml file
+              </button>
+              <button type="button" class="btn small" id="template">
+                load template
+              </button>
+            </div>
+            <textarea
+              id="config-text"
+              rows="10"
+              spellcheck="false"
+              placeholder="paste a TOML config or pick a file above"
+            ></textarea>
+          </div>
+
+          <div id="sharing" hidden>
+            <p class="note">
+              everything stays after <code>#</code> -- nothing is sent to a
+              server. opening this link fills the config without running.
+            </p>
+            <div class="row">
+              <button type="button" class="btn small" id="copy-share">
+                copy link
+              </button>
+              <span class="note" id="copy-status"></span>
+            </div>
+            <p><a id="share-link" class="mono"></a></p>
+            <p class="note" id="share-note"></p>
+            <div class="qr-box" id="share-qr"></div>
+          </div>
+        </section>
+
+        <input
+          type="file"
+          id="apk"
+          accept=".apk,application/vnd.android.package-archive"
+          hidden
+        />
+
+        <section class="card" id="apk-card">
+          <div class="card-head">
+            <h2>apk</h2>
+            <span class="note" id="fetching" hidden>fetching...</span>
+          </div>
+
+          <div id="apk-url-view" hidden>
+            <p class="note">
+              <span id="apk-url-label">config URL</span>:
+              <span class="mono" id="apk-url-text"></span>
+            </p>
+            <div class="row apk-actions">
+              <button type="submit" class="btn primary" id="btn-fetch">
+                extract from URL
+              </button>
+              <button type="button" class="btn" id="btn-pick-alt">
+                or choose local APK
+              </button>
+            </div>
+          </div>
+
+          <div id="apk-drop-view">
+            <div class="dropzone" id="drop-apk" tabindex="0" role="button">
+              <strong id="drop-apk-title"
+                >drop an APK file here or click to choose</strong
+              >
+              <span class="note" id="drop-apk-sub"
+                >extraction runs automatically once selected</span
+              >
+            </div>
+            <div class="row apk-actions" id="apk-rerun" hidden>
+              <button type="submit" class="btn primary">run again</button>
+              <button type="button" class="btn small" id="btn-clear-apk">
+                clear file
+              </button>
+            </div>
+          </div>
+
+          <details id="advanced">
+            <summary id="mode-summary">advanced (mode: extract)</summary>
+            <div class="row mode-choices">
+              <label
+                ><input type="radio" name="ask" value="" checked />
+                extract</label
+              >
+              <label
+                ><input type="radio" name="ask" value="certs" /> list
+                certificates</label
+              >
+              <label
+                ><input type="radio" name="ask" value="arrays" /> list byte
+                arrays</label
+              >
+            </div>
+          </details>
+        </section>
+
+        <section class="card warn" id="apk-cors" hidden>
+          <div class="card-head">
+            <h2 id="cors-title">automatic download blocked</h2>
+            <button type="button" class="btn small" id="cors-dismiss">
+              back
+            </button>
+          </div>
+          <p class="warn-text">
+            this host does not allow cross-site browser fetches (CORS). save the
+            APK manually and select it below -- extraction starts automatically.
+          </p>
+          <div class="step">
+            <div class="step-num">1</div>
+            <div class="step-body">
+              <p class="step-title">
+                <strong id="cors-step1">download the APK to this device</strong>
+              </p>
+              <a
+                class="btn primary"
+                id="cors-download"
+                target="_blank"
+                rel="noopener noreferrer"
+                >download APK</a
+              >
+              <p class="note mono" id="cors-url"></p>
+            </div>
+          </div>
+          <div class="step">
+            <div class="step-num">2</div>
+            <div class="step-body">
+              <p class="step-title">
+                <strong>select the downloaded file</strong>
+              </p>
+              <div class="dropzone" id="drop-cors" tabindex="0" role="button">
+                <strong id="drop-cors-title"
+                  >drop the APK here or click to choose</strong
+                >
+                <span class="note">runs automatically once picked</span>
+              </div>
+            </div>
+          </div>
+        </section>
+      </form>
+
+      <section class="card" id="made" hidden>
+        <div class="card-head">
+          <h2 id="made-title">extracted files</h2>
+          <span class="pill" id="made-badge" hidden></span>
+        </div>
+        <div id="files"></div>
+        <details id="log-details">
+          <summary id="log-summary">log</summary>
+          <pre id="log"></pre>
+        </details>
+      </section>
+
+      <footer>
+        runs locally over WASM. nothing is uploaded; URLs are verified against
+        <code>[apk] sha256</code> or <code>[fetch]</code> signed metadata when
+        configured.
+      </footer>
+    </main>
+
+    <script type="module" src="app.js"></script>
+  </body>
+</html>

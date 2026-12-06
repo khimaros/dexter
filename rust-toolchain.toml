@@ -1,0 +1,6 @@
+# the toolchain every build uses, here and in CI, so the wasm the page ships is
+# the one a checkout builds
+[toolchain]
+channel = "1.99.1"
+targets = ["wasm32-unknown-unknown"]
+components = ["clippy", "rustfmt"]
