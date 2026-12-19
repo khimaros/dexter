@@ -125,7 +125,7 @@ mod tests {
     fn a_url_is_known_by_its_scheme() {
         assert!(is_url("https://apps.example.org/base.apk"));
         assert!(is_url("HTTP://example.org/a.apk"));
-        assert!(is_url("file:///home/me/base.apk"));
+        assert!(is_url("file:///opt/apks/base.apk"));
         assert_eq!(scheme("ftp://example.org/a.apk"), Some("ftp"));
         assert!(!is_url("~/.cache/apks/base.apk"));
         assert!(!is_url("./base.apk"));

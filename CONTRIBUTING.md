@@ -18,6 +18,10 @@ and, for the page's tests, `node`.
 - `make lint`: clippy with warnings as errors, and ruff
 - `make fmt`: rustfmt
 - `make precommit`: fmt, lint and every test. run before handing work over.
+- `make bump`: bump `Cargo.toml` and `Cargo.lock` (`LEVEL=minor` default, or
+  `LEVEL=patch|major`, `VERSION=X.Y.Z`); file-only, no git mutations.
+- `make clean-intermediates`: remove heavy build intermediates and caches while
+  keeping built binaries.
 
 ## layout
 
@@ -38,8 +42,8 @@ and, for the page's tests, `node`.
 - `.github/workflows/pages.yml`: on a push to master, every test, then `web/`
   and its wasm published to github pages.
 - `.github/workflows/release.yml`: on a `vX.Y.Z` tag, tests then release
-  binaries (linux musl x86_64/aarch64, macos aarch64/x86_64, windows x86_64)
-  and `SHA256SUMS` attached to the github release.
+  binaries (linux musl x86_64/aarch64, macos aarch64/x86_64) and `SHA256SUMS`
+  attached to the github release.
 
 ## the reference
 
