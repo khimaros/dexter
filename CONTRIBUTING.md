@@ -2,26 +2,30 @@
 
 ## toolchain
 
-`mise install` provides python and ruff for the tests; `rust-toolchain.toml`
-pins the rust toolchain and its wasm target, which rustup reads here and in CI.
-the page is built with `wasm-pack`, and the tests need the `openssl` command
-and, for the page's tests, `node`.
+`mise install` provides every pinned toolchain from `mise.toml` (rust with the
+`wasm32-unknown-unknown` target, `wasm-pack`, `wasm-bindgen`, python, ruff, and
+node), which local builds and CI both use. the tests also need the `openssl`
+command.
 
 ## commands
 
-- `make build`: the workspace
+- `make build` (`make`): release build of the workspace (`target/release/dexter`)
 - `make test-unit`: the rust tests
 - `make test-e2e`: the python driven tests, after building the binary and the
   page's wasm
 - `make web`: the page's wasm bundle, into `web/pkg`
 - `make serve`: build it and serve `web/` on :8000
-- `make lint`: clippy with warnings as errors, and ruff
+- `make media`: capture deterministic dark-mode `docs/media/hero.webp` via
+  Playwright against a synthetic fixture apk
+- `make lint`: rustfmt check, clippy with warnings as errors, and ruff
 - `make fmt`: rustfmt
-- `make precommit`: fmt, lint and every test. run before handing work over.
+- `make precommit`: fmt, lint, build, and every test. run before handing work over.
 - `make bump`: bump `Cargo.toml` and `Cargo.lock` (`LEVEL=minor` default, or
   `LEVEL=patch|major`, `VERSION=X.Y.Z`); file-only, no git mutations.
-- `make clean-intermediates`: remove heavy build intermediates and caches while
-  keeping built binaries.
+- `make release`: forge-portable local release tarball and `SHA256SUMS` into `dist/`
+- `make clean-intermediates`: remove `target/debug` and heavy build intermediates
+  while keeping `target/release/dexter`.
+- `make clean`: remove all build outputs, `web/pkg`, `dist/`, and caches.
 
 ## layout
 
@@ -39,11 +43,10 @@ and, for the page's tests, `node`.
 - `tests/e2e`: python tests of the command and the page. `fakeapk.py` builds a
   synthetic apk; the mixer in `test_extract.py` is written out rather than
   imported, so a config is checked against a second reading of what a mixer is.
-- `.github/workflows/pages.yml`: on a push to master, every test, then `web/`
-  and its wasm published to github pages.
-- `.github/workflows/release.yml`: on a `vX.Y.Z` tag, tests then release
-  binaries (linux musl x86_64/aarch64, macos aarch64/x86_64) and `SHA256SUMS`
-  attached to the github release.
+- `.github/workflows/release.yml`: on a `vX.Y.Z` tag, validates manifest == tag,
+  runs `make lint test`, builds release binaries (linux musl x86_64/aarch64,
+  macos aarch64/x86_64) + `SHA256SUMS` with `.github/release-notes.md`, and
+  deploys `web/` to github pages.
 
 ## the reference
 

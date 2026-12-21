@@ -3,4 +3,5 @@ configs/*.toml
 __pycache__/
 *.pyc
 target/
+dist/
 web/pkg/

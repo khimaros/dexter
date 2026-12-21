@@ -9,6 +9,7 @@ names it asks the bundle for are checked against what the bundle exports."""
 
 import base64
 import json
+import os
 import pathlib
 import re
 import shutil
@@ -211,6 +212,81 @@ class Page(unittest.TestCase):
         self.assertIn('class="hl-bool"', html)
         self.assertIn('class="hl-number"', html)
         self.assertIn('class="hl-comment"', html)
+
+    def test_brand_tokens_match_oled_mint_palette(self):
+        css = (ROOT / "web" / "style.css").read_text(encoding="utf-8")
+        self.assertTrue(css.isascii(), "style.css must be ASCII only")
+        for token in (
+            "--bg: #09090b",
+            "--surface: #121215",
+            "--border: #232329",
+            "--accent: #34d399",
+            "--radius: 14px",
+            "--radius-sm: 9px",
+            "--radius-xs: 5px",
+            '[data-scheme="light"]',
+        ):
+            self.assertIn(token, css)
+        self.assertNotIn("@keyframes", css)
+        self.assertNotIn("animation:", css)
+
+    def test_hero_media_exists_and_meets_budget(self):
+        makefile = (ROOT / "Makefile").read_text(encoding="utf-8")
+        self.assertIn("media:", makefile)
+        hero = ROOT / "docs" / "media" / "hero.webp"
+        self.assertTrue(hero.is_file(), f"missing {hero}; run make media")
+        data = hero.read_bytes()
+        self.assertGreater(len(data), 1024)
+        self.assertLessEqual(len(data), 500 * 1024, "hero image must be <= 500 KB")
+        self.assertEqual(data[:4], b"RIFF")
+        self.assertEqual(data[8:12], b"WEBP")
+        self.assertFalse((ROOT / "docs" / "media" / "icon.svg").exists())
+        self.assertFalse((ROOT / "docs" / "media" / "icon-mono.svg").exists())
+
+    @unittest.skipIf(os.environ.get("CI"), "skipped in CI/CD")
+    def test_readme_matches_visitor_funnel_standards(self):
+        readme = (ROOT / "README.md").read_text(encoding="utf-8")
+        self.assertTrue(readme.isascii(), "README.md must be ASCII-only")
+        lines = readme.splitlines()
+        self.assertGreaterEqual(len(lines), 80, f"README.md too short ({len(lines)} lines)")
+        self.assertLessEqual(len(lines), 150, f"README.md too long ({len(lines)} lines)")
+        self.assertEqual(lines[0], "# dexter")
+        self.assertNotIn("img.shields.io", readme)
+        self.assertNotRegex(readme, r"/(?:home|Users)/[A-Za-z0-9._-]+/")
+
+        headings = re.findall(r"^##\s+(.+?)\s*$", readme, flags=re.MULTILINE)
+        self.assertEqual(
+            headings,
+            ["features", "quick start", "usage", "architecture", "development"],
+        )
+
+        above_fold = readme.split("\n## ", 1)[0]
+        self.assertIn(
+            "![dexter dark OLED WebAssembly APK extractor](docs/media/hero.webp)",
+            above_fold,
+        )
+        self.assertIn("status: active | tags: android, cli", above_fold)
+
+        quick_start = readme.split("\n## quick start\n", 1)[1].split("\n## ", 1)[0]
+        self.assertIn("https://khimaros.github.io/dexter/", quick_start)
+        self.assertIn("reap install github.com/khimaros/dexter", quick_start)
+
+        for raw in re.findall(r"!?\[[^\]]*\]\(([^)]+)\)", readme):
+            target = raw.split("#", 1)[0].split("?", 1)[0].strip()
+            if not target or target.startswith(("http://", "https://", "mailto:", "data:")):
+                continue
+            self.assertTrue((ROOT / target).exists(), f"broken relative link: {raw}")
+            if shutil.which("git") and (ROOT / ".git").exists():
+                ignored = subprocess.run(
+                    ["git", "check-ignore", "-q", target],
+                    cwd=ROOT,
+                    check=False,
+                )
+                self.assertNotEqual(
+                    ignored.returncode,
+                    0,
+                    f"relative link points to gitignored file: {raw}",
+                )
 
 
 if __name__ == "__main__":

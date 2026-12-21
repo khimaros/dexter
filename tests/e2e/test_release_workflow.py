@@ -10,6 +10,10 @@ import unittest
 
 ROOT = pathlib.Path(__file__).resolve().parents[2]
 WORKFLOW = ROOT / ".github" / "workflows" / "release.yml"
+PAGES_WORKFLOW = ROOT / ".github" / "workflows" / "pages.yml"
+RELEASE_NOTES = ROOT / ".github" / "release-notes.md"
+MISE = ROOT / "mise.toml"
+RUST_TOOLCHAIN = ROOT / "rust-toolchain.toml"
 BUMP = ROOT / "scripts" / "bump.py"
 MAKEFILE = ROOT / "Makefile"
 CLI_BUILD_RS = ROOT / "crates" / "dexter-cli" / "build.rs"
@@ -159,6 +163,52 @@ class ReleaseWorkflowTest(unittest.TestCase):
             self.assertIn('name = "dexter-core"\nversion = "0.3.0"', updated)
             self.assertIn('name = "anstyle-wincon"\nversion = "0.2.5"', updated)
             self.assertIn('name = "unrelated"\nversion = "0.2.5"', updated)
+
+    def test_release_notes_template_and_wiring(self):
+        self.assertTrue(RELEASE_NOTES.is_file(), "expected .github/release-notes.md")
+        notes = RELEASE_NOTES.read_text(encoding="utf-8")
+        self.assertTrue(notes.isascii(), "release-notes.md must be ASCII only")
+        self.assertIn("## install", notes)
+        self.assertIn("reap install github.com/khimaros/dexter", notes)
+        self.assertIn("SHA256SUMS", notes)
+        self.assertIn("## quick start", notes)
+        publish = self.text.split("\n  publish:", 1)[1].split("\n  pages:", 1)[0]
+        self.assertIn("actions/checkout@", publish)
+        self.assertIn('--notes "$(cat .github/release-notes.md)" --generate-notes', publish)
+
+    def test_tag_only_pages_in_release_workflow(self):
+        self.assertFalse(
+            PAGES_WORKFLOW.exists(),
+            "branch-push pages.yml should be folded into tag-only release.yml",
+        )
+        self.assertIn("actions/upload-pages-artifact@", self.text)
+        self.assertIn("\n  pages:\n", self.text)
+        pages = self.text.split("\n  pages:\n", 1)[1]
+        self.assertIn("needs: publish", pages)
+        self.assertIn("pages: write", pages)
+        self.assertIn("id-token: write", pages)
+        self.assertIn("actions/deploy-pages@", pages)
+
+    def test_mise_toolchains_and_makefile_contract(self):
+        self.assertFalse(RUST_TOOLCHAIN.exists(), "manage rust in mise.toml, not rust-toolchain.toml")
+        mise = MISE.read_text(encoding="utf-8")
+        for tool in ("rust", "python", "ruff", "node", "wasm-pack", "wasm-bindgen"):
+            self.assertIn(tool, mise)
+        self.assertIn("jdx/mise-action@", self.text)
+        makefile = MAKEFILE.read_text(encoding="utf-8")
+        for target in (
+            "build:",
+            "lint:",
+            "test:",
+            "test-e2e:",
+            "precommit:",
+            "bump:",
+            "release:",
+            "clean:",
+            "clean-intermediates:",
+        ):
+            self.assertIn(target, makefile)
+        self.assertIn("cargo build --release", makefile)
 
 
 if __name__ == "__main__":

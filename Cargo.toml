@@ -3,14 +3,13 @@ resolver = "2"
 members = ["crates/dexter-core", "crates/dexter-cli", "crates/dexter-web"]
 
 [workspace.package]
-version = "0.3.0"
+version = "0.4.0"
 edition = "2024"
 license = "GPL-3.0-or-later"
 
 [workspace.dependencies]
 dexter-core = { path = "crates/dexter-core" }
 base64 = "0.22"
-cbc = { version = "0.2", features = ["alloc"] }
 aes = "0.9"
 ecdsa = "0.17"
 flate2 = { version = "1", default-features = false, features = ["rust_backend"] }
@@ -23,3 +22,6 @@ serde_json = "1"
 sha2 = "0.11"
 signature = "3"
 toml = "0.9"
+
+[profile.release]
+strip = "symbols"

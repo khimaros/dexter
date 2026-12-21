@@ -1,4 +1,9 @@
-# pinned toolchain. exact versions only, so builds are reproducible.
+# pinned toolchains. exact versions only, so builds are reproducible.
 [tools]
-python = "3.14.7"
-ruff = "0.16.10"
+rust = { version = "1.100.1", targets = "wasm32-unknown-unknown", components = "clippy,rustfmt" }
+python = "3.15.3"
+ruff = "0.17.8"
+uv = "0.14.0"
+node = "26.15.1"
+"github:rustwasm/wasm-pack" = "0.15.2"
+"github:wasm-bindgen/wasm-bindgen" = "0.2.130"

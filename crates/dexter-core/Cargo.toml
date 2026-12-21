@@ -7,7 +7,6 @@ description = "the config driven apk certificate and key extractor"
 
 [dependencies]
 base64.workspace = true
-cbc.workspace = true
 aes.workspace = true
 ecdsa.workspace = true
 flate2.workspace = true

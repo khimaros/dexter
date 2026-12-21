@@ -144,11 +144,11 @@ apk from there the page reads a file picked off the disk.
 
 ## where the page lives
 
-github pages, from `.github/workflows/pages.yml`: a push to master runs every
-test, builds the wasm with the toolchain `rust-toolchain.toml` pins and the
-`wasm-pack` the workflow names, and publishes `web/` as it is. the page is static
-and every path in it is relative, so it runs the same under `/dexter/` there as at
-the root of `make serve`.
+github pages, from `.github/workflows/release.yml`: pushing a `vX.Y.Z` tag runs
+every test, builds the wasm with the toolchains pinned in `mise.toml`, publishes
+the release tarballs and `SHA256SUMS`, and deploys `web/` as it is. the page is
+static and every path in it is relative, so it runs the same under `/dexter/`
+there as at the root of `make serve`.
 
 ## passing it on
 

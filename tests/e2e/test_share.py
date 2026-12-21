@@ -23,7 +23,7 @@ from test_extract import CONFIG, KEY_BYTES, STATE_BYTES
 
 FRAGMENT = ROOT / "web" / "fragment.js"
 BUNDLE = ROOT / "web" / "pkg" / "dexter_web.js"
-DEXTER = ROOT / "target" / "debug" / "dexter"
+DEXTER = ROOT / "target" / "release" / "dexter"
 DEFAULT_PAGE = "https://khimaros.github.io/dexter/"
 
 # decode a link produced by the cli using the page's own javascript and wasm

@@ -75,15 +75,6 @@ dependencies = [
 ]
 
 [[package]]
-name = "block-padding"
-version = "0.4.2"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "710f1dd022ef4e93f8a438b4ba958de7f64308434fa6a87104481645cc30068b"
-dependencies = [
- "hybrid-array",
-]
-
-[[package]]
 name = "bumpalo"
 version = "3.20.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -100,15 +91,6 @@ name = "byteorder-lite"
 version = "0.1.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "8f1fe948ff07f4bd06c30984e69f5b4899c516a3ef74f34df92a2df2ab535495"
-
-[[package]]
-name = "cbc"
-version = "0.2.1"
-source = "registry+https://github.com/rust-lang/crates.io-index"
-checksum = "ce2dc9ee5f88d11e0beb842c88b33c8a5cf0d1329c4b19494af42b07dbfe8896"
-dependencies = [
- "cipher",
-]
 
 [[package]]
 name = "cfg-if"
@@ -248,18 +230,17 @@ dependencies = [
 
 [[package]]
 name = "dexter-cli"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "dexter-core",
 ]
 
 [[package]]
 name = "dexter-core"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "aes",
  "base64",
- "cbc",
  "ecdsa",
  "ed25519-dalek",
  "flate2",
@@ -279,7 +260,7 @@ dependencies = [
 
 [[package]]
 name = "dexter-web"
-version = "0.3.0"
+version = "0.4.0"
 dependencies = [
  "base64",
  "dexter-core",
@@ -510,7 +491,6 @@ version = "0.2.6"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "3a580c13f0ffc335ef42dd3f6b1a41b726051c5e1656d9a3aa6fddb3c5dfbbf9"
 dependencies = [
- "block-padding",
  "hybrid-array",
 ]
 

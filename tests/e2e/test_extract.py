@@ -20,7 +20,7 @@ sys.path.insert(0, str(pathlib.Path(__file__).parent))
 
 import fakeapk
 
-DEXTER = ROOT / "target" / "debug" / "dexter"
+DEXTER = ROOT / "target" / "release" / "dexter"
 ANDROID_AUTO_APK = (pathlib.Path.home() / ".cache/behead/apk"
                     / "com.google.android.projection.gearhead")
 ANDROID_AUTO_CONFIG = "com.google.android.projection.gearhead"

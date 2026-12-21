@@ -1,4 +1,4 @@
-# binaries attached to a github release whenever a vX.Y.Z tag is pushed
+# build release binaries, publish github release, and deploy github pages on vX.Y.Z tags
 name: release
 
 on:
@@ -16,6 +16,7 @@ concurrency:
 env:
   CARGO_TERM_COLOR: always
   CARGO_PROFILE_RELEASE_STRIP: symbols
+  MISE_AUTO_INSTALL: "0"
 
 jobs:
   check:
@@ -34,11 +35,11 @@ jobs:
             echo "Cargo.toml version ($pkg_ver) != tag ($GITHUB_REF_NAME)" >&2
             exit 1
           fi
-      # rustup reads rust-toolchain.toml for the pinned version
-      - run: rustup toolchain install
-      - run: cargo test --workspace --locked
-      - run: cargo build --workspace --locked
-      - run: python3 -m unittest tests/e2e/test_extract.py tests/e2e/test_fetch.py -v
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+      - run: make lint test
+      - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
+        with:
+          path: web
 
   build:
     needs: check
@@ -57,11 +58,12 @@ jobs:
     runs-on: ${{ matrix.os }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-      - name: install toolchain and target
+      - uses: jdx/mise-action@409a78585f16b1cb5a75497118d8054c35839b01 # v5.6.2
+        with:
+          install_args: rust
+      - name: add rust target
         shell: bash
-        run: |
-          rustup toolchain install
-          rustup target add "${{ matrix.target }}"
+        run: rustup target add "${{ matrix.target }}"
       - name: build release binary
         shell: bash
         run: |
@@ -95,6 +97,7 @@ jobs:
       contents: write
       actions: read
     steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
         with:
           path: dist
@@ -106,6 +109,10 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
+          notes_args=(--generate-notes)
+          if [ -f .github/release-notes.md ]; then
+            notes_args=(--notes "$(cat .github/release-notes.md)" --generate-notes)
+          fi
           if gh release view "$GITHUB_REF_NAME" --repo "$GITHUB_REPOSITORY" >/dev/null 2>&1; then
             gh release upload "$GITHUB_REF_NAME" dist/* --repo "$GITHUB_REPOSITORY" --clobber
           else
@@ -113,5 +120,18 @@ jobs:
               --repo "$GITHUB_REPOSITORY" \
               --title "$GITHUB_REF_NAME" \
               --verify-tag \
-              --generate-notes
+              "${notes_args[@]}"
           fi
+
+  pages:
+    needs: publish
+    runs-on: ubuntu-latest
+    permissions:
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@368f82528645a54fb793d4d04e342629a3f51346 # v5.0.1
